@@ -1,0 +1,41 @@
+# Dependências
+node_modules/
+npm-debug.log*
+package-lock.json
+
+# Build
+dist/
+build/
+*.tsbuildinfo
+
+# Ambiente
+.env
+.env.local
+.env.*.local
+supabase/.env
+
+# Git
+.git/
+.gitignore
+
+# Testes
+coverage/
+.vitest/
+playwright-report/
+test-results/
+node_modules/.cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Supabase local
+supabase/.temp/
+supabase/config.toml
