@@ -87,28 +87,60 @@ docker build \
 docker run -d -p 80:80 --name eventos-hub eventos-hub:latest
 ```
 
+### Deploy com Docker Compose (recomendado para desenvolvimento)
+
+Crie um arquivo `.env` na raiz com as variáveis necessárias:
+
+```
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_ANON_KEY=sua-anon-key-publica
+VITE_APP_URL=http://localhost
+VITE_APP_NAME=EVENTOS HUB
+```
+
+Execute:
+
+```bash
+docker-compose up -d
+```
+
+A aplicação estará disponível em `http://localhost`.
+
 ### Health check
 
 O container inclui um health check automático (Nginx responde em `http://127.0.0.1/`).
 
 ## 4. Deploy via GitHub Actions (CI/CD)
 
-O workflow `.github/workflows/ci.yml` inclui:
+O workflow `.github/workflows/ci.yml` inclui quatro jobs:
 
-1. **quality** — typecheck, lint, testes, validação de migrations e build
-2. **e2e** — testes Playwright das rotas públicas
-3. **deploy** — build e push da imagem Docker para o GitHub Container Registry (ghcr.io)
+| Job | Propósito |
+|-----|-----------|
+| `quality` | typecheck, lint, testes unitários (32/32), validação de migrations e build de produção |
+| `e2e-public` | Testes Playwright das rotas públicas (6/6) |
+| `e2e-authenticated` | Testes Playwright do fluxo completo autenticado (registro → onboarding → produto → reserva → pagamento → CRM → indicação → aprovação IA) |
+| `deploy` | Build e push da imagem Docker para `ghcr.io` (apenas push para `main`) |
 
 ### Configurar no GitHub
 
 1. Vá em **Settings → Secrets and variables → Actions**
 2. Adicione os **Repository secrets** listados acima
-3. O deploy roda automaticamente em push para `main` (após quality e e2e passarem)
+3. O deploy roda automaticamente em push para `main` (após quality, e2e-public e e2e-authenticated passarem)
 
 ### Imagem publicada
 
 ```
 ghcr.io/<seu-usuario>/eventos-hub:latest
+```
+
+### Executar E2E localmente
+
+```bash
+# E2E públicas (não requer autenticação)
+npm run e2e
+
+# E2E autenticadas (requer Supabase configurado)
+VITE_SUPABASE_URL=sua-url VITE_SUPABASE_ANON_KEY=sua-chave npx playwright test e2e/authenticated.spec.ts --headed
 ```
 
 ## 5. Banco de Dados (Supabase)
@@ -180,7 +212,8 @@ supabase secrets set WHATSAPP_ACCESS_TOKEN=...
 - [ ] GitHub Secrets configurados para CI/CD
 - [ ] `npm run build` passa localmente
 - [ ] `npm run test` passa (32/32)
-- [ ] `npm run e2e` passa (6/6)
+- [ ] `npm run e2e` passa (6/6 rotas públicas)
+- [ ] `npx playwright test e2e/authenticated.spec.ts` passa (fluxo autenticado, se Supabase estiver configurado)
 - [ ] `npm run db:validate` passa
 
 ## 9. Monitoramento

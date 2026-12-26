@@ -1,0 +1,57 @@
+# ============================================================================
+# EVENTOS HUB — Docker Compose para deploy local
+# ============================================================================
+# Requer: Docker e Docker Compose instalados
+# ============================================================================
+
+services:
+  # --------------------------------------------------------------------------
+  # Frontend (React + Vite + Nginx)
+  # --------------------------------------------------------------------------
+  eventos-hub:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_APP_URL: ${VITE_APP_URL}
+        VITE_APP_NAME: ${VITE_APP_NAME}
+    ports:
+      - "80:80"
+    environment:
+      - VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
+      - VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
+      - VITE_APP_URL=${VITE_APP_URL}
+      - VITE_APP_NAME=${VITE_APP_NAME}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # --------------------------------------------------------------------------
+  # Supabase local (opcional — para desenvolvimento sem projeto remoto)
+  # --------------------------------------------------------------------------
+  # Descomente a seção abaixo se quiser rodar o Supabase localmente via Docker.
+  # Isso requer o Supabase CLI instalado (supabase start).
+  #
+  # supabase:
+  #   image: supabase/postgres:0.1.0
+  #   environment:
+  #     POSTGRES_DB: postgres
+  #     POSTGRES_PASSWORD: postgres
+  #     POSTGRES_USER: postgres
+  #   ports:
+  #     - "54322:5432"
+  #   volumes:
+  #     - supabase_data:/var/lib/postgresql/data
+  #   restart: unless-stopped
+
+# --------------------------------------------------------------------------
+# Volumes
+# --------------------------------------------------------------------------
+# volumes:
+#   supabase_data:

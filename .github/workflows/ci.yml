@@ -41,7 +41,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Testes
+      - name: Testes unitários
         run: npm test
 
       - name: Validar migrations (Postgres/WASM, sem Docker)
@@ -55,7 +55,7 @@ jobs:
           VITE_APP_URL: ${{ vars.VITE_APP_URL || 'http://localhost:5173' }}
           VITE_APP_NAME: ${{ vars.VITE_APP_NAME || 'EVENTOS HUB' }}
 
-  e2e:
+  e2e-public:
     name: E2E (Playwright, rotas públicas)
     runs-on: ubuntu-latest
     needs: quality
@@ -75,13 +75,48 @@ jobs:
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Correr E2E
-        run: npm run e2e
+      - name: Correr E2E públicas
+        run: npx playwright test e2e/public.spec.ts
+
+  e2e-authenticated:
+    name: E2E (Playwright, rotas autenticadas)
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Configurar variáveis de ambiente para E2E autenticado
+        run: |
+          echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" > .env
+          echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env
+          echo "VITE_APP_URL=${{ secrets.VITE_APP_URL }}" >> .env
+          echo "VITE_APP_NAME=${{ secrets.VITE_APP_NAME }}" >> .env
+
+      - name: Correr E2E autenticados
+        run: npx playwright test e2e/authenticated.spec.ts
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_APP_URL: ${{ secrets.VITE_APP_URL }}
+          VITE_APP_NAME: ${{ secrets.VITE_APP_NAME }}
 
   deploy:
     name: Deploy de produção
     runs-on: ubuntu-latest
-    needs: [quality, e2e]
+    needs: [quality, e2e-public, e2e-authenticated]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - name: Checkout
@@ -107,3 +142,13 @@ jobs:
             VITE_APP_NAME=${{ secrets.VITE_APP_NAME }}
           cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/eventos-hub:cache
           cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/eventos-hub:cache,mode=max
+
+      - name: Notificar deploy
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "✅ Deploy realizado com sucesso: ghcr.io/${{ github.repository_owner }}/eventos-hub:latest"
+          else
+            echo "❌ Deploy falhou: ${{ job.status }}"
+            exit 1
+          fi
